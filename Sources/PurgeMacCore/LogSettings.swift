@@ -18,10 +18,18 @@ public final class LogSettings {
 
     public var logPath: String {
         get {
-            let defaultPath = NSHomeDirectory() + "/Library/Application Support/PurgeMac/purgemac.log"
-            return UserDefaults.standard.string(forKey: "app.log.path") ?? defaultPath
+            let defaultPath = "~/Library/Application Support/PurgeMac/purgemac.log"
+            if let saved = UserDefaults.standard.string(forKey: "app.log.path"), !saved.isEmpty {
+                return saved
+            }
+            return defaultPath
         }
         set { UserDefaults.standard.set(newValue, forKey: "app.log.path") }
+    }
+    
+    /// Returns the expanded absolute path for writing.
+    public var expandedLogPath: String {
+        NSString(string: logPath).expandingTildeInPath
     }
 
     // MARK: - Helper
@@ -29,7 +37,7 @@ public final class LogSettings {
     /// Write log to file.
     public static func write(_ message: String) {
         guard shared.logEnabled else { return }
-        let path = shared.logPath
+        let path = shared.expandedLogPath
         let timestamp = ISO8601DateFormatter().string(from: Date())
         let line = "[\(timestamp)] \(message)\n"
         let url = URL(fileURLWithPath: path)
@@ -54,14 +62,14 @@ public final class LogSettings {
 
     /// Clear log file.
     public static func clearLog() {
-        let path = shared.logPath
+        let path = shared.expandedLogPath
         let url = URL(fileURLWithPath: path)
         try? FileManager.default.removeItem(at: url)
     }
 
     /// Get log file size.
     public static func logFileSize() -> Int64 {
-        let path = shared.logPath
+        let path = shared.expandedLogPath
         guard let attributes = try? FileManager.default.attributesOfItem(atPath: path),
               let size = attributes[.size] as? Int64 else {
             return 0
