@@ -76,6 +76,8 @@ public struct JunkScanner {
         switch category {
         case .userCaches:
             return scanCaches()
+        case .unfinishedDownloads:
+            return scanUnfinishedDownloads()
         case .logs:
             return scanLogs()
         case .leftovers:
@@ -133,55 +135,431 @@ public struct JunkScanner {
 
     // MARK: - Cache scanning (System Junk)
 
+    /// Cache folder names directly in a Chromium data folder (from purge-app's CacheDiscoveryPaths).
+    private static let chromiumCacheNames: Set<String> = [
+        "Cache",
+        "Code Cache",
+        "GPUCache",
+        "ShaderCache",
+        "GrShaderCache",
+        "DawnCache",
+        "DawnWebGPUCache",
+        "DawnGraphiteCache",
+        "GraphiteDawnCache",
+        "CachedData",
+        "component_crx_cache"
+    ]
+
+    /// Chromium profile cache names (from purge-app's CacheDiscoveryPaths).
+    private static let chromiumProfileCacheNames: Set<String> = [
+        "GPUCache",
+        "ShaderCache",
+        "Code Cache",
+        "Cache",
+        "DawnCache",
+        "DawnWebGPUCache",
+        "DawnGraphiteCache",
+        "GraphiteDawnCache"
+    ]
+
+    /// Files that mark a folder as a Chromium data folder.
+    private static let chromiumDataFolderMarkers: Set<String> = [
+        "Local State",
+        "Network Persistent State"
+    ]
+
+    /// Protected container bundle IDs (from purge-app's DeletionSafetyPolicy).
+    private static let protectedContainerBundleIDs: Set<String> = [
+        "com.apple.Accounts",
+        "com.apple.AddressBook",
+        "com.apple.AddressBook.ContactsAccountsData",
+        "com.apple.Calendar",
+        "com.apple.CallHistorySyncServices",
+        "com.apple.FaceTime",
+        "com.apple.Home",
+        "com.apple.KeychainAccess",
+        "com.apple.Mail",
+        "com.apple.Maps",
+        "com.apple.Messages",
+        "com.apple.Notes",
+        "com.apple.Passbook",
+        "com.apple.PhotoBooth",
+        "com.apple.Preview.content",
+        "com.apple.Reminders",
+        "com.apple.Safari",
+        "com.apple.SafariTechnologyPreview",
+        "com.apple.ScreenSharing",
+        "com.apple.Terminal",
+        "com.apple.TextEdit",
+        "com.apple.iChat",
+        "com.apple.icloud",
+        "com.apple.imessage"
+    ]
+
     /// Scans user caches directory and determines safe defaults.
     /// Strategy from purge-app's CacheScanner:
     /// - Scan ~/Library/Caches for app caches
+    /// - Scan ~/Library/Application Support for Chromium caches
+    /// - Scan for Crashpad crash reports
+    /// - Scan container caches
     /// - Check safety policy for each item
     /// - Most third-party caches are safe to clean
     private func scanCaches() -> [JunkItem] {
         var items: [JunkItem] = []
-        let cachesURL = libraryPath("Caches")
+        let home = FileManager.default.homeDirectoryForCurrentUser
         let fm = FileManager.default
 
-        guard let entries = try? fm.contentsOfDirectory(
+        // 1. Scan ~/Library/Caches
+        let cachesURL = home.appendingPathComponent("Library/Caches", isDirectory: true)
+        if let entries = try? fm.contentsOfDirectory(
             at: cachesURL,
             includingPropertiesForKeys: nil,
+            options: [.skipsHiddenFiles]
+        ) {
+            for entry in entries {
+                let name = entry.lastPathComponent
+
+                // Skip Apple system caches that may be important
+                let appleSystemCaches = [
+                    "com.apple.bird",
+                    "com.apple.CloudPhotosConfiguration",
+                    "com.apple.ContextStoreAgent",
+                    "com.apple.Messages",
+                    "com.apple.PhotoBooth",
+                    "com.apple.Safari",
+                    "com.apple.WebKit",
+                    "com.apple.coremediaassetsd",
+                    "com.apple.dt.Xcode",
+                    "com.apple.icloud",
+                    "com.apple.imessage",
+                    "com.apple.passd",
+                ]
+
+                let isAppleSystemCache = appleSystemCaches.contains { name.hasPrefix($0) }
+
+                let attributes = Self.attributes(for: entry)
+                guard attributes.size > 0 else { continue }
+
+                items.append(
+                    JunkItem(
+                        path: entry.path,
+                        size: attributes.size,
+                        category: .userCaches,
+                        lastAccessDate: attributes.lastAccessDate,
+                        selectedByDefault: !isAppleSystemCache
+                    )
+                )
+            }
+        }
+
+        // 2. Scan ~/Library/Application Support for Chromium caches and Crashpad
+        let appSupportURL = home.appendingPathComponent("Library/Application Support", isDirectory: true)
+        if let appFolders = try? fm.contentsOfDirectory(
+            at: appSupportURL,
+            includingPropertiesForKeys: [.isDirectoryKey],
+            options: [.skipsHiddenFiles]
+        ) {
+            for appFolder in appFolders {
+                let appFolderName = appFolder.lastPathComponent
+
+                // Skip excluded roots (from purge-app)
+                let excludedRoots: Set<String> = [
+                    "MobileSync", "CallHistoryDB", "AddressBook",
+                    "SyncServices", "Knowledge", "com.apple.TCC",
+                    "com.apple.sharedfilelist"
+                ]
+                guard !excludedRoots.contains(appFolderName) else { continue }
+                guard (try? appFolder.resourceValues(forKeys: [.isDirectoryKey]))?.isDirectory == true else { continue }
+
+                // Scan for Chromium caches and Crashpad in this app folder
+                scanChromiumCaches(in: appFolder, items: &items)
+                scanCrashpadReports(in: appFolder, items: &items)
+            }
+        }
+
+        // 3. Scan container caches
+        let containersURL = home.appendingPathComponent("Library/Containers", isDirectory: true)
+        if let containerFolders = try? fm.contentsOfDirectory(
+            at: containersURL,
+            includingPropertiesForKeys: [.isDirectoryKey],
+            options: [.skipsHiddenFiles]
+        ) {
+            for containerFolder in containerFolders {
+                let bundleID = containerFolder.lastPathComponent
+
+                // Skip protected containers
+                guard !Self.protectedContainerBundleIDs.contains(bundleID) else { continue }
+                guard !bundleID.hasPrefix("com.apple.") else { continue }
+
+                let cachesFolder = containerFolder.appendingPathComponent("Data/Library/Caches", isDirectory: true)
+                guard fm.fileExists(atPath: cachesFolder.path) else { continue }
+
+                let size = Self.size(of: cachesFolder)
+                guard size > 0 else { continue }
+
+                items.append(
+                    JunkItem(
+                        path: cachesFolder.path,
+                        size: size,
+                        category: .userCaches,
+                        lastAccessDate: Self.attributes(for: cachesFolder).lastAccessDate,
+                        selectedByDefault: true
+                    )
+                )
+            }
+        }
+
+        return items.sorted { $0.size > $1.size }
+    }
+
+    /// Scans for Chromium caches in an app's Application Support folder.
+    private func scanChromiumCaches(in appRoot: URL, items: inout [JunkItem]) {
+        let fm = FileManager.default
+
+        // Check if this is a Chromium data folder
+        func isChromiumDataFolder(_ folder: URL) -> Bool {
+            for marker in Self.chromiumDataFolderMarkers {
+                let markerPath = folder.appendingPathComponent(marker, isDirectory: false)
+                if fm.fileExists(atPath: markerPath.path) { return true }
+            }
+            return false
+        }
+
+        // Check if Cache folder has Chromium HTTP cache layout
+        func hasChromiumHTTPCacheLayout(_ cache: URL) -> Bool {
+            let cacheData = cache.appendingPathComponent("Cache_Data", isDirectory: true)
+            if (try? cacheData.resourceValues(forKeys: [.isDirectoryKey]))?.isDirectory == true { return true }
+            let index = cache.appendingPathComponent("index", isDirectory: false)
+            let data0 = cache.appendingPathComponent("data_0", isDirectory: false)
+            if fm.fileExists(atPath: index.path) && fm.fileExists(atPath: data0.path) { return true }
+            return false
+        }
+
+        // Scan direct caches in app root
+        if isChromiumDataFolder(appRoot) {
+            for cacheName in Self.chromiumCacheNames {
+                let cachePath = appRoot.appendingPathComponent(cacheName, isDirectory: true)
+                guard fm.fileExists(atPath: cachePath.path) else { continue }
+
+                // For "Cache", verify it has Chromium layout
+                if cacheName == "Cache" && !hasChromiumHTTPCacheLayout(cachePath) { continue }
+
+                let size = Self.size(of: cachePath)
+                guard size > 0 else { continue }
+
+                items.append(
+                    JunkItem(
+                        path: cachePath.path,
+                        size: size,
+                        category: .userCaches,
+                        lastAccessDate: Self.attributes(for: cachePath).lastAccessDate,
+                        selectedByDefault: true
+                    )
+                )
+            }
+        }
+
+        // Scan User Data/<profile>/ caches (Chrome, Edge, etc.)
+        let userDataPath = appRoot.appendingPathComponent("User Data", isDirectory: true)
+        if isChromiumDataFolder(userDataPath) {
+            if let profiles = try? fm.contentsOfDirectory(
+                at: userDataPath,
+                includingPropertiesForKeys: [.isDirectoryKey],
+                options: [.skipsHiddenFiles]
+            ) {
+                for profile in profiles {
+                    guard (try? profile.resourceValues(forKeys: [.isDirectoryKey]))?.isDirectory == true else { continue }
+
+                    for cacheName in Self.chromiumProfileCacheNames {
+                        let cachePath = profile.appendingPathComponent(cacheName, isDirectory: true)
+                        guard fm.fileExists(atPath: cachePath.path) else { continue }
+
+                        if cacheName == "Cache" && !hasChromiumHTTPCacheLayout(cachePath) { continue }
+
+                        let size = Self.size(of: cachePath)
+                        guard size > 0 else { continue }
+
+                        items.append(
+                            JunkItem(
+                                path: cachePath.path,
+                                size: size,
+                                category: .userCaches,
+                                lastAccessDate: Self.attributes(for: cachePath).lastAccessDate,
+                                selectedByDefault: true
+                            )
+                        )
+                    }
+                }
+            }
+        }
+
+        // Scan nested storage folders (Figma, Electron session partitions)
+        func scanNestedStorage(at folder: URL, depth: Int) {
+            guard depth <= 2 else { return }
+            guard let subfolders = try? fm.contentsOfDirectory(
+                at: folder,
+                includingPropertiesForKeys: [.isDirectoryKey],
+                options: [.skipsHiddenFiles]
+            ) else { return }
+
+            for subfolder in subfolders {
+                guard (try? subfolder.resourceValues(forKeys: [.isDirectoryKey]))?.isDirectory == true else { continue }
+
+                if isChromiumDataFolder(subfolder) {
+                    for cacheName in Self.chromiumCacheNames {
+                        let cachePath = subfolder.appendingPathComponent(cacheName, isDirectory: true)
+                        guard fm.fileExists(atPath: cachePath.path) else { continue }
+
+                        if cacheName == "Cache" && !hasChromiumHTTPCacheLayout(cachePath) { continue }
+
+                        let size = Self.size(of: cachePath)
+                        guard size > 0 else { continue }
+
+                        items.append(
+                            JunkItem(
+                                path: cachePath.path,
+                                size: size,
+                                category: .userCaches,
+                                lastAccessDate: Self.attributes(for: cachePath).lastAccessDate,
+                                selectedByDefault: true
+                            )
+                        )
+                    }
+                } else {
+                    scanNestedStorage(at: subfolder, depth: depth + 1)
+                }
+            }
+        }
+
+        scanNestedStorage(at: appRoot, depth: 1)
+    }
+
+    /// Scans for Crashpad crash reports in an app's Application Support folder.
+    private func scanCrashpadReports(in appRoot: URL, items: inout [JunkItem]) {
+        let fm = FileManager.default
+
+        // Check if folder is a Crashpad database
+        func isCrashpadDatabase(_ folder: URL) -> Bool {
+            guard folder.lastPathComponent == "Crashpad" else { return false }
+            guard (try? folder.resourceValues(forKeys: [.isDirectoryKey]))?.isDirectory == true else { return false }
+            let settings = folder.appendingPathComponent("settings.dat", isDirectory: false)
+            let newFolder = folder.appendingPathComponent("new", isDirectory: true)
+            return fm.fileExists(atPath: settings.path)
+                && (try? newFolder.resourceValues(forKeys: [.isDirectoryKey]))?.isDirectory == true
+        }
+
+        // Scan for Crashpad folders at root and nested
+        func scanForCrashpad(at folder: URL, depth: Int) {
+            guard depth <= 2 else { return }
+            guard let entries = try? fm.contentsOfDirectory(
+                at: folder,
+                includingPropertiesForKeys: [.isDirectoryKey],
+                options: [.skipsHiddenFiles]
+            ) else { return }
+
+            for entry in entries {
+                guard (try? entry.resourceValues(forKeys: [.isDirectoryKey]))?.isDirectory == true else { continue }
+
+                if isCrashpadDatabase(entry) {
+                    // Add completed folder
+                    let completedPath = entry.appendingPathComponent("completed", isDirectory: true)
+                    if fm.fileExists(atPath: completedPath.path) {
+                        let size = Self.size(of: completedPath)
+                        if size > 0 {
+                            items.append(
+                                JunkItem(
+                                    path: completedPath.path,
+                                    size: size,
+                                    category: .userCaches,
+                                    lastAccessDate: Self.attributes(for: completedPath).lastAccessDate,
+                                    selectedByDefault: true
+                                )
+                            )
+                        }
+                    }
+
+                    // Add pending folder (unsent crash reports)
+                    let pendingPath = entry.appendingPathComponent("pending", isDirectory: true)
+                    if fm.fileExists(atPath: pendingPath.path) {
+                        let size = Self.size(of: pendingPath)
+                        if size > 0 {
+                            items.append(
+                                JunkItem(
+                                    path: pendingPath.path,
+                                    size: size,
+                                    category: .userCaches,
+                                    lastAccessDate: Self.attributes(for: pendingPath).lastAccessDate,
+                                    selectedByDefault: false  // Unsent reports, not selected by default
+                                )
+                            )
+                        }
+                    }
+                } else {
+                    scanForCrashpad(at: entry, depth: depth + 1)
+                }
+            }
+        }
+
+        scanForCrashpad(at: appRoot, depth: 0)
+    }
+
+    // MARK: - Unfinished Downloads scanning
+
+    /// File extensions for unfinished downloads (from purge-app's DeletionSafetyPolicy).
+    private static let unfinishedDownloadExtensions: Set<String> = [
+        "crdownload",  // Chrome
+        "part",        // Firefox
+        "download",    // Safari
+        "prlupd-part"  // Parallels
+    ]
+
+    /// Only Safari's `.download` is a folder.
+    private static let unfinishedDownloadFolderExtensions: Set<String> = ["download"]
+
+    /// Minimum age for unfinished downloads (7 days).
+    private static let unfinishedDownloadMinimumAge: TimeInterval = 7 * 24 * 60 * 60
+
+    /// Scans for unfinished downloads in ~/Downloads that are at least 7 days old.
+    private func scanUnfinishedDownloads() -> [JunkItem] {
+        var items: [JunkItem] = []
+        let home = FileManager.default.homeDirectoryForCurrentUser
+        let downloadsDir = home.appendingPathComponent("Downloads", isDirectory: true)
+        let fm = FileManager.default
+        let now = Date()
+        let cutoff = now.addingTimeInterval(-Self.unfinishedDownloadMinimumAge)
+
+        guard let entries = try? fm.contentsOfDirectory(
+            at: downloadsDir,
+            includingPropertiesForKeys: [.contentModificationDateKey, .isDirectoryKey],
             options: [.skipsHiddenFiles]
         ) else {
             return items
         }
 
         for entry in entries {
-            let name = entry.lastPathComponent
+            let ext = entry.pathExtension.lowercased()
+            guard Self.unfinishedDownloadExtensions.contains(ext) else { continue }
 
-            // Skip Apple system caches that may be important
-            let appleSystemCaches = [
-                "com.apple.bird",
-                "com.apple.CloudPhotosConfiguration",
-                "com.apple.ContextStoreAgent",
-                "com.apple.Messages",
-                "com.apple.PhotoBooth",
-                "com.apple.Safari",
-                "com.apple.WebKit",
-                "com.apple.coremediaassetsd",
-                "com.apple.dt.Xcode",
-                "com.apple.icloud",
-                "com.apple.imessage",
-                "com.apple.passd",
-            ]
+            // Check if it's a directory and whether that's allowed for this extension
+            let isDirectory = (try? entry.resourceValues(forKeys: [.isDirectoryKey]))?.isDirectory == true
+            if isDirectory, !Self.unfinishedDownloadFolderExtensions.contains(ext) {
+                continue
+            }
 
-            let isAppleSystemCache = appleSystemCaches.contains { name.hasPrefix($0) }
+            // Check modification date
+            let modified = (try? entry.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate
+            guard let modDate = modified, modDate < cutoff else { continue }
 
-            let attributes = Self.attributes(for: entry)
-            guard attributes.size > 0 else { continue }
+            let size = Self.size(of: entry)
+            guard size > 0 else { continue }
 
             items.append(
                 JunkItem(
                     path: entry.path,
-                    size: attributes.size,
-                    category: .userCaches,
-                    lastAccessDate: attributes.lastAccessDate,
-                    selectedByDefault: !isAppleSystemCache
+                    size: size,
+                    category: .unfinishedDownloads,
+                    lastAccessDate: modDate,
+                    selectedByDefault: true
                 )
             )
         }
@@ -704,15 +1082,65 @@ public struct JunkScanner {
     }
 
     /// Scans VS Code caches.
+    /// Includes all Chromium cache types: GPUCache, ShaderCache, Code Cache, etc.
     private func scanDevVSCode() -> [JunkItem] {
+        var items: [JunkItem] = []
         let home = FileManager.default.homeDirectoryForCurrentUser.path
-        let paths: [(path: String, selected: Bool)] = [
-            ("\(home)/Library/Application Support/Code/Cache", true),
-            ("\(home)/Library/Application Support/Code/CachedData", true),
-            ("\(home)/Library/Application Support/Code/CachedExtensionVSIXs", true),
-            ("\(home)/Library/Application Support/Code/logs", true),
+        let fm = FileManager.default
+        let codePath = "\(home)/Library/Application Support/Code"
+        let codeURL = URL(fileURLWithPath: codePath, isDirectory: true)
+
+        guard fm.fileExists(atPath: codePath) else { return items }
+
+        // Standard VS Code caches
+        let standardCaches = [
+            "CachedData",
+            "CachedExtensionVSIXs",
+            "CachedProfiles",
+            "logs",
         ]
-        return scanDevPaths(paths, category: .devVSCode)
+
+        for cacheName in standardCaches {
+            let cachePath = codeURL.appendingPathComponent(cacheName, isDirectory: true)
+            guard fm.fileExists(atPath: cachePath.path) else { continue }
+
+            let attributes = Self.attributes(for: cachePath)
+            guard attributes.size > 0 else { continue }
+
+            items.append(
+                JunkItem(
+                    path: cachePath.path,
+                    size: attributes.size,
+                    category: .devVSCode,
+                    lastAccessDate: attributes.lastAccessDate,
+                    selectedByDefault: true
+                )
+            )
+        }
+
+        // Chromium cache types (VS Code is Electron-based)
+        for cacheName in Self.chromiumCacheNames {
+            let cachePath = codeURL.appendingPathComponent(cacheName, isDirectory: true)
+            guard fm.fileExists(atPath: cachePath.path) else { continue }
+
+            let attributes = Self.attributes(for: cachePath)
+            guard attributes.size > 0 else { continue }
+
+            items.append(
+                JunkItem(
+                    path: cachePath.path,
+                    size: attributes.size,
+                    category: .devVSCode,
+                    lastAccessDate: attributes.lastAccessDate,
+                    selectedByDefault: true
+                )
+            )
+        }
+
+        // Service Worker cache (should not be cleaned, but track size)
+        // Note: Service Worker cache is NOT offered per purge-app's policy
+
+        return items.sorted { $0.size > $1.size }
     }
 
     /// Scans Docker / OrbStack caches.
@@ -782,17 +1210,70 @@ public struct JunkScanner {
     }
 
     /// Scans Electron app caches (Slack, Discord, Notion, Figma).
+    /// Includes all Chromium cache types: GPUCache, ShaderCache, Code Cache, etc.
     private func scanDevElectron() -> [JunkItem] {
+        var items: [JunkItem] = []
         let home = FileManager.default.homeDirectoryForCurrentUser.path
-        let paths: [(path: String, selected: Bool)] = [
-            ("\(home)/Library/Application Support/Slack/Cache", true),
-            ("\(home)/Library/Application Support/Slack/Code Cache", true),
-            ("\(home)/Library/Application Support/discord/Cache", true),
-            ("\(home)/Library/Application Support/discord/Code Cache", true),
-            ("\(home)/Library/Application Support/Notion/Cache", true),
-            ("\(home)/Library/Application Support/Figma/Cache", true),
+        let fm = FileManager.default
+
+        // Electron apps with Chromium-based caches
+        let electronApps = [
+            "\(home)/Library/Application Support/Slack",
+            "\(home)/Library/Application Support/discord",
+            "\(home)/Library/Application Support/Notion",
+            "\(home)/Library/Application Support/Figma",
+            "\(home)/Library/Application Support/teams",
+            "\(home)/Library/Application Support/Signal",
+            "\(home)/Library/Application Support/WhatsApp",
+            "\(home)/Library/Application Support/Telegram",
+            "\(home)/Library/Application Support/obsidian",
+            "\(home)/Library/Application Support/Caprine",
+            "\(home)/Library/Application Support/Rambox",
+            "\(home)/Library/Application Support/wave",
         ]
-        return scanDevPaths(paths, category: .devElectron)
+
+        for appPath in electronApps {
+            let appURL = URL(fileURLWithPath: appPath, isDirectory: true)
+            guard fm.fileExists(atPath: appPath) else { continue }
+
+            // Scan for all Chromium cache types
+            for cacheName in Self.chromiumCacheNames {
+                let cachePath = appURL.appendingPathComponent(cacheName, isDirectory: true)
+                guard fm.fileExists(atPath: cachePath.path) else { continue }
+
+                let attributes = Self.attributes(for: cachePath)
+                guard attributes.size > 0 else { continue }
+
+                items.append(
+                    JunkItem(
+                        path: cachePath.path,
+                        size: attributes.size,
+                        category: .devElectron,
+                        lastAccessDate: attributes.lastAccessDate,
+                        selectedByDefault: true
+                    )
+                )
+            }
+
+            // Also scan Crashpad reports
+            let crashpadPath = appURL.appendingPathComponent("Crashpad/completed", isDirectory: true)
+            if fm.fileExists(atPath: crashpadPath.path) {
+                let attributes = Self.attributes(for: crashpadPath)
+                if attributes.size > 0 {
+                    items.append(
+                        JunkItem(
+                            path: crashpadPath.path,
+                            size: attributes.size,
+                            category: .devElectron,
+                            lastAccessDate: attributes.lastAccessDate,
+                            selectedByDefault: true
+                        )
+                    )
+                }
+            }
+        }
+
+        return items.sorted { $0.size > $1.size }
     }
 
     /// Scans Git worktrees.

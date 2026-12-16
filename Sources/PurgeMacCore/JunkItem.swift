@@ -16,6 +16,8 @@ public enum JunkCategory: String, Codable, CaseIterable {
     case largeFiles = "large-files"
     /// The contents of the Trash, cleaned by emptying it.
     case trash = "trash"
+    /// Unfinished downloads in Downloads folder (7+ days old).
+    case unfinishedDownloads = "unfinished-downloads"
 
     // MARK: - AI Models
     /// Locally downloaded AI models (Ollama, HuggingFace, GPT4All, etc.).
@@ -71,6 +73,7 @@ public enum JunkCategory: String, Codable, CaseIterable {
         case .leftovers: return "App Leftovers"
         case .largeFiles: return "Large Files"
         case .trash: return "Trash"
+        case .unfinishedDownloads: return "Unfinished Downloads"
         case .aiModels: return "AI Models"
         case .devXcode: return "Xcode"
         case .devHomebrew: return "Homebrew"

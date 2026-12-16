@@ -147,6 +147,7 @@ private let localizedStrings: [AppLanguage: [String: String]] = [
         "sidebar.uninstall": "Uninstaller",
         "sidebar.cleanup": "System Junk",
         "sidebar.clean.caches": "System Caches",
+        "sidebar.clean.unfinishedDownloads": "Unfinished Downloads",
         "sidebar.clean.logs": "Logs & Errors",
         "sidebar.clean.leftovers": "App Leftovers",
         "sidebar.clean.largeFiles": "Large Files",
@@ -241,6 +242,7 @@ private let localizedStrings: [AppLanguage: [String: String]] = [
 
         // Junk Categories
         "junk.userCaches": "User Caches",
+        "junk.unfinishedDownloads": "Unfinished Downloads",
         "junk.logs": "Logs",
         "junk.leftovers": "App Leftovers",
         "junk.largeFiles": "Large Files",
@@ -358,6 +360,7 @@ private let localizedStrings: [AppLanguage: [String: String]] = [
         "sidebar.uninstall": "卸载器",
         "sidebar.cleanup": "系统垃圾",
         "sidebar.clean.caches": "系统缓存",
+        "sidebar.clean.unfinishedDownloads": "未完成的下载",
         "sidebar.clean.logs": "日志和错误信息",
         "sidebar.clean.leftovers": "应用残留",
         "sidebar.clean.largeFiles": "大文件",
@@ -452,6 +455,7 @@ private let localizedStrings: [AppLanguage: [String: String]] = [
 
         // Junk Categories
         "junk.userCaches": "用户缓存",
+        "junk.unfinishedDownloads": "未完成的下载",
         "junk.logs": "日志文件",
         "junk.leftovers": "应用残留",
         "junk.largeFiles": "大文件",
@@ -569,6 +573,7 @@ private let localizedStrings: [AppLanguage: [String: String]] = [
         "sidebar.uninstall": "卸載器",
         "sidebar.cleanup": "系統垃圾",
         "sidebar.clean.caches": "系統快取",
+        "sidebar.clean.unfinishedDownloads": "未完成的下載",
         "sidebar.clean.logs": "日誌和錯誤資訊",
         "sidebar.clean.leftovers": "應用程式殘留",
         "sidebar.clean.largeFiles": "大檔案",
@@ -658,6 +663,7 @@ private let localizedStrings: [AppLanguage: [String: String]] = [
 
         // Junk Categories
         "junk.userCaches": "使用者快取",
+        "junk.unfinishedDownloads": "未完成的下載",
         "junk.logs": "日誌檔案",
         "junk.leftovers": "應用程式殘留",
         "junk.largeFiles": "大檔案",

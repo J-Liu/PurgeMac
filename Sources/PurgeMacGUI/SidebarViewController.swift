@@ -181,6 +181,7 @@ final class SidebarViewController: NSViewController {
             SidebarItem(title: L("sidebar.uninstall"), identifier: "uninstall", iconName: "trash.fill"),
             SidebarItem(title: L("sidebar.cleanup"), identifier: "cleanup", iconName: "trash.circle.fill", children: [
                 SidebarItem(title: L("sidebar.clean.caches"), identifier: "clean.caches", iconName: "folder.fill.badge.gearshape"),
+                SidebarItem(title: L("sidebar.clean.unfinishedDownloads"), identifier: "clean.unfinishedDownloads", iconName: "arrow.down.circle.fill"),
                 SidebarItem(title: L("sidebar.clean.logs"), identifier: "clean.logs", iconName: "doc.text.fill"),
                 SidebarItem(title: L("sidebar.clean.leftovers"), identifier: "clean.leftovers", iconName: "tray.2.fill"),
                 SidebarItem(title: L("sidebar.clean.largeFiles"), identifier: "clean.largeFiles", iconName: "externaldrive.fill"),

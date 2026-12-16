@@ -32,6 +32,8 @@ final class CleanViewController: NSViewController {
         switch identifier {
         case "clean.caches":
             autoScanCategory(.userCaches)
+        case "clean.unfinishedDownloads":
+            autoScanCategory(.unfinishedDownloads)
         case "clean.logs":
             autoScanCategory(.logs)
         case "clean.leftovers":

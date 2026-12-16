@@ -8,6 +8,7 @@ extension JunkCategory {
     var localizedDisplayName: String {
         switch self {
         case .userCaches: return L("junk.userCaches")
+        case .unfinishedDownloads: return L("junk.unfinishedDownloads")
         case .logs: return L("junk.logs")
         case .leftovers: return L("junk.leftovers")
         case .largeFiles: return L("junk.largeFiles")
