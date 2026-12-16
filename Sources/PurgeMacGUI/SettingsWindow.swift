@@ -231,6 +231,25 @@ final class SettingsWindow: NSWindow {
         uninstallButton.attributedTitle = NSAttributedString(string: L("menu.uninstall"), attributes: attrs)
         stack.addArrangedSubview(makeRow(label: "", control: uninstallButton))
 
+        // Section: Log
+        let logLabel = NSTextField(labelWithString: L("settings.log"))
+        logLabel.font = .systemFont(ofSize: 13, weight: .semibold)
+        stack.addArrangedSubview(logLabel)
+
+        // Row: Enable Log
+        let logEnabledCheckbox = NSButton(checkboxWithTitle: L("settings.log.enable"), target: self, action: #selector(logEnabledChanged(_:)))
+        logEnabledCheckbox.state = LogSettings.shared.logEnabled ? .on : .off
+        stack.addArrangedSubview(makeRow(label: "", control: logEnabledCheckbox))
+
+        // Row: Log Path
+        let logPathField = NSTextField()
+        logPathField.stringValue = LogSettings.shared.logPath
+        logPathField.isEditable = false
+        logPathField.isBezeled = true
+        logPathField.bezelStyle = .roundedBezel
+        logPathField.widthAnchor.constraint(equalToConstant: 350).isActive = true
+        stack.addArrangedSubview(makeRow(label: L("settings.log.path"), control: logPathField))
+
         return wrapInTopAlignedContainer(stack)
     }
 
@@ -594,6 +613,10 @@ final class SettingsWindow: NSWindow {
         if let appDelegate = NSApp.delegate as? AppDelegate {
             appDelegate.uninstallSelf()
         }
+    }
+
+    @objc private func logEnabledChanged(_ sender: NSButton) {
+        LogSettings.shared.logEnabled = sender.state == .on
     }
 
     @objc private func themeChanged(_ sender: NSPopUpButton) {
