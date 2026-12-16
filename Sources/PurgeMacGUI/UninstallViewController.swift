@@ -8,6 +8,7 @@ import PurgeMacCore
 /// selected app, and moves the app (plus chosen leftovers) to the Trash.
 final class UninstallViewController: NSViewController {
     private let searchField = NSSearchField()
+    private let refreshButton = NSButton()
     private let appTableView = NSTableView()
     private let leftoverTableView = NSTableView()
     private let detailLabel = NSTextField(labelWithString: L("uninstall.select.prompt"))
@@ -154,7 +155,15 @@ final class UninstallViewController: NSViewController {
         searchField.delegate = self
         searchField.placeholderString = L("uninstall.search.placeholder")
 
-        for subview in [searchField, appScroll, appLoadingOverlay, detailPanel] {
+        // Refresh button with SF Symbol
+        refreshButton.image = NSImage(systemSymbolName: "arrow.clockwise", accessibilityDescription: L("clean.button.refresh"))
+        refreshButton.bezelStyle = .smallSquare
+        refreshButton.isBordered = false
+        refreshButton.target = self
+        refreshButton.action = #selector(refreshAppsAsync)
+        refreshButton.toolTip = L("clean.button.refresh.tooltip")
+
+        for subview in [searchField, refreshButton, appScroll, appLoadingOverlay, detailPanel] {
             subview.translatesAutoresizingMaskIntoConstraints = false
             root.addSubview(subview)
         }
@@ -162,8 +171,13 @@ final class UninstallViewController: NSViewController {
         NSLayoutConstraint.activate([
             searchField.topAnchor.constraint(equalTo: root.topAnchor, constant: 12),
             searchField.leadingAnchor.constraint(equalTo: root.leadingAnchor, constant: 12),
-            searchField.trailingAnchor.constraint(equalTo: root.trailingAnchor, constant: -12),
+            searchField.trailingAnchor.constraint(equalTo: refreshButton.leadingAnchor, constant: -8),
             searchField.heightAnchor.constraint(equalToConstant: 30),
+
+            refreshButton.centerYAnchor.constraint(equalTo: searchField.centerYAnchor),
+            refreshButton.trailingAnchor.constraint(equalTo: root.trailingAnchor, constant: -12),
+            refreshButton.widthAnchor.constraint(equalToConstant: 28),
+            refreshButton.heightAnchor.constraint(equalToConstant: 24),
 
             appScroll.topAnchor.constraint(equalTo: searchField.bottomAnchor, constant: 12),
             appScroll.leadingAnchor.constraint(equalTo: root.leadingAnchor, constant: 12),
@@ -200,6 +214,45 @@ final class UninstallViewController: NSViewController {
         )
     }
 
+    override func viewWillAppear() {
+        super.viewWillAppear()
+        // Set up keyboard shortcuts
+        NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
+            guard let self = self else { return event }
+
+            // Cmd+R to refresh
+            if event.modifierFlags.contains(.command) && event.keyCode == 15 { // R key
+                if self.view.window?.firstResponder != nil {
+                    self.refreshAppsAsync()
+                    return nil
+                }
+            }
+
+            // Esc to stop loading
+            if event.keyCode == 53 { // Esc key
+                if self.isLoadingApps || self.isLoadingLeftovers {
+                    self.stopLoading()
+                    return nil
+                }
+            }
+
+            return event
+        }
+    }
+
+    private func stopLoading() {
+        if isLoadingApps {
+            isLoadingApps = false
+            appProgressIndicator.stopAnimation(nil)
+            appLoadingOverlay.isHidden = true
+        }
+        if isLoadingLeftovers {
+            isLoadingLeftovers = false
+            leftoverProgressIndicator.stopAnimation(nil)
+            leftoverLoadingOverlay.isHidden = true
+        }
+    }
+
     @objc private func languageDidChange() {
         reloadData()
     }
@@ -207,6 +260,8 @@ final class UninstallViewController: NSViewController {
     func reloadData() {
         // Update search placeholder
         searchField.placeholderString = L("uninstall.search.placeholder")
+        // Update refresh button tooltip
+        refreshButton.toolTip = L("clean.button.refresh.tooltip")
         // Update column titles
         if let iconColumn = appTableView.tableColumn(withIdentifier: NSUserInterfaceItemIdentifier("icon")) {
             iconColumn.title = L("uninstall.column.icon")
@@ -239,7 +294,7 @@ final class UninstallViewController: NSViewController {
 
     // MARK: - Async Data Loading
 
-    private func refreshAppsAsync() {
+    @objc func refreshAppsAsync() {
         isLoadingApps = true
         appLoadingOverlay.isHidden = false
         appProgressIndicator.startAnimation(nil)

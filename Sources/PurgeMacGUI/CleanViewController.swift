@@ -10,6 +10,7 @@ final class CleanViewController: NSViewController {
     private let itemTableView = NSTableView()
     private let itemScroll = NSScrollView()
     private let statusLabel = NSTextField(labelWithString: L("clean.status.initial"))
+    private let refreshButton = NSButton()
     private let selectAllCheckbox = NSButton(checkboxWithTitle: L("clean.selectAll"), target: nil, action: nil)
     private let moveToTrashButton = NSButton(title: L("clean.button.moveToTrash"), target: nil, action: nil)
     private let selectedSizeLabel = NSTextField(labelWithString: "")
@@ -130,6 +131,7 @@ final class CleanViewController: NSViewController {
             itemColumn.title = L("clean.column.items")
         }
         setMoveToTrashButtonTitle()
+        refreshButton.toolTip = L("clean.button.refresh.tooltip")
         selectAllCheckbox.title = L("clean.selectAll")
         if currentCategory == nil && !isLoading {
             statusLabel.stringValue = L("clean.status.initial")
@@ -169,6 +171,14 @@ final class CleanViewController: NSViewController {
         statusLabel.setContentHuggingPriority(.defaultLow, for: .horizontal)
         statusLabel.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
 
+        // Refresh button with SF Symbol
+        refreshButton.image = NSImage(systemSymbolName: "arrow.clockwise", accessibilityDescription: L("clean.button.refresh"))
+        refreshButton.bezelStyle = .smallSquare
+        refreshButton.isBordered = false
+        refreshButton.target = self
+        refreshButton.action = #selector(refreshClicked)
+        refreshButton.toolTip = L("clean.button.refresh.tooltip")
+
         selectAllCheckbox.target = self
         selectAllCheckbox.action = #selector(selectAllToggled)
         selectAllCheckbox.isHidden = true
@@ -199,7 +209,7 @@ final class CleanViewController: NSViewController {
         )
 
         // Add all views to root (order matters for z-order - loadingOverlay must come after itemScroll)
-        for subview in [statusLabel, selectAllCheckbox, moveToTrashButton, selectedSizeLabel, itemScroll, loadingOverlay] {
+        for subview in [statusLabel, refreshButton, selectAllCheckbox, moveToTrashButton, selectedSizeLabel, itemScroll, loadingOverlay] {
             subview.translatesAutoresizingMaskIntoConstraints = false
             root.addSubview(subview)
         }
@@ -207,7 +217,12 @@ final class CleanViewController: NSViewController {
         NSLayoutConstraint.activate([
             statusLabel.topAnchor.constraint(equalTo: root.topAnchor, constant: 12),
             statusLabel.leadingAnchor.constraint(equalTo: root.leadingAnchor, constant: 12),
-            statusLabel.trailingAnchor.constraint(equalTo: root.trailingAnchor, constant: -12),
+            statusLabel.trailingAnchor.constraint(equalTo: refreshButton.leadingAnchor, constant: -8),
+
+            refreshButton.centerYAnchor.constraint(equalTo: statusLabel.centerYAnchor),
+            refreshButton.trailingAnchor.constraint(equalTo: root.trailingAnchor, constant: -12),
+            refreshButton.widthAnchor.constraint(equalToConstant: 28),
+            refreshButton.heightAnchor.constraint(equalToConstant: 24),
 
             selectAllCheckbox.topAnchor.constraint(equalTo: statusLabel.bottomAnchor, constant: 8),
             selectAllCheckbox.leadingAnchor.constraint(equalTo: root.leadingAnchor, constant: 12),
@@ -234,6 +249,44 @@ final class CleanViewController: NSViewController {
         ])
 
         view = root
+    }
+
+    override func viewWillAppear() {
+        super.viewWillAppear()
+        // Set up keyboard shortcuts
+        NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
+            guard let self = self else { return event }
+            
+            // Cmd+R to refresh
+            if event.modifierFlags.contains(.command) && event.keyCode == 15 { // R key
+                if self.view.window?.firstResponder != nil {
+                    self.refreshClicked()
+                    return nil
+                }
+            }
+            
+            // Esc to stop loading
+            if event.keyCode == 53 { // Esc key
+                if self.isLoading {
+                    self.stopLoading()
+                    return nil
+                }
+            }
+            
+            return event
+        }
+    }
+
+    @objc private func refreshClicked() {
+        guard let category = currentCategory else { return }
+        autoScanCategory(category)
+    }
+
+    private func stopLoading() {
+        isLoading = false
+        progressIndicator.stopAnimation(nil)
+        loadingOverlay.isHidden = true
+        statusLabel.stringValue = L("clean.status.stopped")
     }
 
     @objc private func languageDidChange() {

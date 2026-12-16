@@ -220,12 +220,15 @@ private let localizedStrings: [AppLanguage: [String: String]] = [
 
         // Clean View
         "clean.status.initial": "Click Scan next to a category to inspect it.",
+        "clean.status.stopped": "Scan stopped.",
         "clean.column.category": "Category",
         "clean.column.size": "Eligible Space",
         "clean.column.action": "",
         "clean.column.items": "Items",
         "clean.button.scan": "Scan",
         "clean.button.clean": "Clean",
+        "clean.button.refresh": "Refresh",
+        "clean.button.refresh.tooltip": "Rescan (Cmd+R)",
         "clean.status.scanning": "Scanning %@...",
         "clean.status.found": "%d item(s) found for %@.",
         "clean.status.largeFiles": "%d large file(s) found (list-only).",
@@ -437,12 +440,15 @@ private let localizedStrings: [AppLanguage: [String: String]] = [
 
         // Clean View
         "clean.status.initial": "点击类别旁的扫描按钮进行检查。",
+        "clean.status.stopped": "扫描已停止。",
         "clean.column.category": "类别",
         "clean.column.size": "可释放空间",
         "clean.column.action": "",
         "clean.column.items": "项目",
         "clean.button.scan": "扫描",
         "clean.button.clean": "清理",
+        "clean.button.refresh": "刷新",
+        "clean.button.refresh.tooltip": "重新扫描 (Cmd+R)",
         "clean.status.scanning": "正在扫描 %@...",
         "clean.status.found": "在 %@ 中找到 %d 个项目。",
         "clean.status.largeFiles": "找到 %d 个大文件（仅列出）。",
@@ -649,12 +655,15 @@ private let localizedStrings: [AppLanguage: [String: String]] = [
 
         // Clean View
         "clean.status.initial": "點擊類別旁的掃描按進行查。",
+        "clean.status.stopped": "掃描已停止。",
         "clean.column.category": "類別",
         "clean.column.size": "可釋放空間",
         "clean.column.action": "",
         "clean.column.items": "項目",
         "clean.button.scan": "掃描",
         "clean.button.clean": "清理",
+        "clean.button.refresh": "重新整理",
+        "clean.button.refresh.tooltip": "重新掃描 (Cmd+R)",
         "clean.status.scanning": "正在掃描 %@...",
         "clean.status.found": "在 %@ 中找到 %d 個項目。",
         "clean.status.largeFiles": "找到 %d 個大檔案（僅列出）。",
