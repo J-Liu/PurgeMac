@@ -65,9 +65,20 @@ public final class AppRelatedCleaner {
 
         for item in items {
             let escapedPath = item.path.replacingOccurrences(of: "'", with: "'\\''")
+            let isContainer = item.path.contains("/Containers/")
             
-            // Clear flags and xattrs first, then remove with rm -rf
-            let script = "do shell script \"chflags -R nouchg,noschg '\(escapedPath)' 2>/dev/null; xattr -cr '\(escapedPath)' 2>/dev/null; rm -rf '\(escapedPath)' 2>&1\" with administrator privileges"
+            let script: String
+            if isContainer {
+                // For containers, use rm -rf directly (cannot mv to Trash)
+                script = "do shell script \"chflags -R nouchg,noschg '\(escapedPath)' 2>/dev/null; xattr -cr '\(escapedPath)' 2>/dev/null; rm -rf '\(escapedPath)' 2>&1\" with administrator privileges"
+            } else {
+                // For regular files, move to Trash
+                let trashPath = NSString(string: "~/.Trash").expandingTildeInPath
+                let itemName = URL(fileURLWithPath: item.path).lastPathComponent
+                let destPath = trashPath + "/" + itemName
+                let escapedDest = destPath.replacingOccurrences(of: "'", with: "'\\''")
+                script = "do shell script \"chflags -R nouchg,noschg '\(escapedPath)' 2>/dev/null; xattr -cr '\(escapedPath)' 2>/dev/null; mv '\(escapedPath)' '\(escapedDest)' 2>&1\" with administrator privileges"
+            }
 
             let task = Process()
             task.executableURL = URL(fileURLWithPath: "/usr/bin/osascript")
@@ -87,8 +98,8 @@ public final class AppRelatedCleaner {
                     let errorMessage = String(data: errorData, encoding: .utf8) ?? "Unknown error"
 
                     let reason: String
-                    if errorMessage.contains("Operation not permitted") && item.path.contains("/Containers/") {
-                        reason = "Protected container. Try: sudo rm -rf '\(item.path)'"
+                    if errorMessage.contains("Operation not permitted") && isContainer {
+                        reason = "Protected container. Open Terminal and run: sudo rm -rf '\(item.path)'"
                     } else {
                         reason = errorMessage.isEmpty ? "Command failed with exit code \(task.terminationStatus)" : errorMessage
                     }

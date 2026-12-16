@@ -466,6 +466,19 @@ final class UninstallViewController: NSViewController {
                             let adminResult = AppRelatedCleaner().cleanWithAdminPrivileges(failedItems)
 
                             DispatchQueue.main.async {
+                                // Show failure details if any items still failed
+                                if !adminResult.failures.isEmpty {
+                                    let failureDetails = adminResult.failures.prefix(5).map { "\($0.path)\n\($0.reason)" }.joined(separator: "\n\n")
+                                    let more = adminResult.failures.count > 5 ? "\n\n..." : ""
+                                    
+                                    let alert = NSAlert()
+                                    alert.messageText = L("uninstall.alert.failed.title")
+                                    alert.informativeText = failureDetails + more
+                                    alert.alertStyle = .warning
+                                    alert.addButton(withTitle: L("uninstall.alert.ok"))
+                                    alert.runModal()
+                                }
+                                
                                 let totalFreed = cleanResult.freedBytes + adminResult.freedBytes
                                 var message = L("uninstall.result.movedItems", totalFreed > 0 ? Self.formatBytes(totalFreed) : "0 B")
                                 if appBundleSelected {
