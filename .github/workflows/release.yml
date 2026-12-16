@@ -144,10 +144,10 @@ jobs:
             # Build new item with detected indentation
             lines = [
                 indent + "<item>",
-                inner + f"<title>Version {version}</title>",
-                inner + f"<pubDate>{date_str}</pubDate>",
-                inner + f"<sparkle:version>{build}</sparkle:version>",
-                inner + f"<sparkle:shortVersionString>{version}</sparkle:shortVersionString>",
+                inner + "<title>Version " + version + "</title>",
+                inner + "<pubDate>" + date_str + "</pubDate>",
+                inner + "<sparkle:version>" + build + "</sparkle:version>",
+                inner + "<sparkle:shortVersionString>" + version + "</sparkle:shortVersionString>",
                 inner + "<sparkle:minimumSystemVersion>13.0</sparkle:minimumSystemVersion>",
                 inner + "<enclosure",
                 inner + '    url="https://github.com/J-Liu/PurgeMac/releases/download/v' + version + '/PurgeMac-' + version + '.zip"',
@@ -166,10 +166,10 @@ jobs:
             inner = "            "
             lines = [
                 indent + "<item>",
-                inner + f"<title>Version {version}</title>",
-                inner + f"<pubDate>{date_str}</pubDate>",
-                inner + f"<sparkle:version>{build}</sparkle:version>",
-                inner + f"<sparkle:shortVersionString>{version}</sparkle:shortVersionString>",
+                inner + "<title>Version " + version + "</title>",
+                inner + "<pubDate>" + date_str + "</pubDate>",
+                inner + "<sparkle:version>" + build + "</sparkle:version>",
+                inner + "<sparkle:shortVersionString>" + version + "</sparkle:shortVersionString>",
                 inner + "<sparkle:minimumSystemVersion>13.0</sparkle:minimumSystemVersion>",
                 inner + "<enclosure",
                 inner + '    url="https://github.com/J-Liu/PurgeMac/releases/download/v' + version + '/PurgeMac-' + version + '.zip"',
