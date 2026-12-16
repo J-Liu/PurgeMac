@@ -19,7 +19,7 @@ enum AppLanguage: String, CaseIterable {
     var displayName: String {
         switch self {
         case .system:
-            return localizedStrings[.english]?["settings.language.system"] ?? "System Default"
+            return localizedStrings[.english]?["settings.language.system"] ?? "System"
         case .english:
             return localizedStrings[.english]?["settings.language.english"] ?? "English"
         case .simplifiedChinese:
@@ -93,11 +93,11 @@ private let localizedStrings: [AppLanguage: [String: String]] = [
         "settings.tab.largeFiles": "Large Files",
         "settings.tab.about": "About",
         "settings.theme": "Theme:",
-        "settings.theme.system": "System Default",
+        "settings.theme.system": "System",
         "settings.theme.light": "Light",
         "settings.theme.dark": "Dark",
         "settings.language": "Language:",
-        "settings.language.system": "System Default",
+        "settings.language.system": "System",
         "settings.language.english": "English",
         "settings.language.simplifiedChinese": "Simplified Chinese",
         "settings.language.traditionalChinese": "Traditional Chinese",
