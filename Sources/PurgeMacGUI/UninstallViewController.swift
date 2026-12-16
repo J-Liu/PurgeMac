@@ -384,6 +384,53 @@ final class UninstallViewController: NSViewController {
             let cleanResult = AppRelatedCleaner().clean(itemsCopy)
 
             DispatchQueue.main.async {
+                guard let self = self else { return }
+
+                // Check for permission errors
+                let permissionFailures = cleanResult.failures.filter { failure in
+                    failure.reason.lowercased().contains("permission") ||
+                    failure.reason.lowercased().contains("access")
+                }
+
+                // If there are permission errors, offer admin delete
+                if !permissionFailures.isEmpty {
+                    let failedItems = itemsCopy.filter { item in
+                        cleanResult.failures.contains { $0.path == item.path }
+                    }
+
+                    let alert = NSAlert()
+                    alert.messageText = L("uninstall.alert.permission.title")
+                    alert.informativeText = L("uninstall.alert.permission.message", permissionFailures.count)
+                    alert.alertStyle = .warning
+                    alert.addButton(withTitle: L("uninstall.alert.permission.retry"))
+                    alert.addButton(withTitle: L("uninstall.alert.permission.skip"))
+
+                    if alert.runModal() == .alertFirstButtonReturn {
+                        // Retry with admin privileges
+                        DispatchQueue.global(qos: .userInitiated).async {
+                            let adminResult = AppRelatedCleaner().cleanWithAdminPrivileges(failedItems)
+
+                            DispatchQueue.main.async {
+                                let totalFreed = cleanResult.freedBytes + adminResult.freedBytes
+                                var message = L("uninstall.result.movedItems", totalFreed > 0 ? Self.formatBytes(totalFreed) : "0 B")
+                                if appBundleSelected {
+                                    message = L("uninstall.result.moved", appCopy.name)
+                                    message += "\n" + L("uninstall.result.freed", Self.formatBytes(totalFreed))
+                                }
+                                if !adminResult.failures.isEmpty {
+                                    message += "\n" + L("uninstall.result.partial", adminResult.failures.count)
+                                }
+                                self.statusLabel.stringValue = message
+                                self.selectedApp = nil
+                                self.refreshAppsAsync()
+                                NotificationCenter.default.post(name: .filesDeleted, object: nil)
+                            }
+                        }
+                        return
+                    }
+                }
+
+                // Normal completion
                 var message = L("uninstall.result.movedItems", cleanResult.freedBytes > 0 ? Self.formatBytes(cleanResult.freedBytes) : "0 B")
                 if appBundleSelected {
                     message = L("uninstall.result.moved", appCopy.name)
@@ -392,9 +439,9 @@ final class UninstallViewController: NSViewController {
                 if !cleanResult.failures.isEmpty {
                     message += "\n" + L("uninstall.result.partial", cleanResult.failures.count)
                 }
-                self?.statusLabel.stringValue = message
-                self?.selectedApp = nil
-                self?.refreshAppsAsync()
+                self.statusLabel.stringValue = message
+                self.selectedApp = nil
+                self.refreshAppsAsync()
                 // Notify that files were deleted
                 NotificationCenter.default.post(name: .filesDeleted, object: nil)
             }

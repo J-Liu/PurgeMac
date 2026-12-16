@@ -143,12 +143,6 @@ private let localizedStrings: [AppLanguage: [String: String]] = [
         "settings.button.remove": "Remove",
         "settings.selectDirectory": "Select a directory",
 
-        // Log Settings
-        "settings.log": "Log",
-        "settings.log.enable": "Enable logging",
-        "settings.log.path": "Path:",
-        "settings.log.clear": "Clear Log",
-
         // Sidebar
         "sidebar.uninstall": "Uninstaller",
         "sidebar.cleanup": "System Junk",
@@ -212,6 +206,10 @@ private let localizedStrings: [AppLanguage: [String: String]] = [
         "uninstall.result.freed": "Freed %@",
         "uninstall.result.partial": "%d related file(s) could not be removed.",
         "uninstall.alert.failed.title": "Uninstall failed",
+        "uninstall.alert.permission.title": "Permission Denied",
+        "uninstall.alert.permission.message": "%d item(s) cannot be moved because you don't have permission. Retry with administrator privileges?",
+        "uninstall.alert.permission.retry": "Retry with Admin",
+        "uninstall.alert.permission.skip": "Skip",
         "uninstall.alert.running.title": "App is running",
         "uninstall.alert.running.message": "%@ is currently running. Quit the app before uninstalling.",
         "uninstall.alert.ok": "OK",
@@ -362,12 +360,6 @@ private let localizedStrings: [AppLanguage: [String: String]] = [
         "settings.button.remove": "移除",
         "settings.selectDirectory": "选择目录",
 
-        // Log Settings
-        "settings.log": "日志",
-        "settings.log.enable": "启用日志",
-        "settings.log.path": "路径：",
-        "settings.log.clear": "清除日志",
-
         // Sidebar
         "sidebar.uninstall": "卸载器",
         "sidebar.cleanup": "系统垃圾",
@@ -431,6 +423,10 @@ private let localizedStrings: [AppLanguage: [String: String]] = [
         "uninstall.result.freed": "释放了 %@",
         "uninstall.result.partial": "%d 个相关文件无法删除。",
         "uninstall.alert.failed.title": "卸载失败",
+        "uninstall.alert.permission.title": "权限不足",
+        "uninstall.alert.permission.message": "%d 个项目因权限不足无法移动。使用管理员权限重试？",
+        "uninstall.alert.permission.retry": "使用管理员权限重试",
+        "uninstall.alert.permission.skip": "跳过",
         "uninstall.alert.running.title": "应用正在运行",
         "uninstall.alert.running.message": "%@ 正在运行。请先退出该应用再进行卸载。",
         "uninstall.alert.ok": "确定",
@@ -581,12 +577,6 @@ private let localizedStrings: [AppLanguage: [String: String]] = [
         "settings.button.remove": "移除",
         "settings.selectDirectory": "選擇目錄",
 
-        // Log Settings
-        "settings.log": "日誌",
-        "settings.log.enable": "啟用日誌",
-        "settings.log.path": "路徑：",
-        "settings.log.clear": "清除日誌",
-
         // Sidebar
         "sidebar.uninstall": "卸載器",
         "sidebar.cleanup": "系統垃圾",
@@ -645,6 +635,10 @@ private let localizedStrings: [AppLanguage: [String: String]] = [
         "uninstall.result.freed": "釋放了 %@",
         "uninstall.result.partial": "%d 個相關檔案無法刪除。",
         "uninstall.alert.failed.title": "卸載失敗",
+        "uninstall.alert.permission.title": "權限不足",
+        "uninstall.alert.permission.message": "%d 個項目因權限不足無法移動。使用管理員權限重試？",
+        "uninstall.alert.permission.retry": "使用管理員權限重試",
+        "uninstall.alert.permission.skip": "跳過",
         "uninstall.alert.running.title": "應用程式正在執行",
         "uninstall.alert.running.message": "%@ 正在執行。請先結束該應用程式再進行卸載。",
         "uninstall.alert.ok": "確定",

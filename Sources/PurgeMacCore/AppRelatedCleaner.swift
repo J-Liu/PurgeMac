@@ -43,29 +43,17 @@ public final class AppRelatedCleaner {
         var freedBytes: Int64 = 0
         let fileManager = FileManager.default
 
-        LogSettings.write(category: "AppRelatedCleaner", "Starting clean: \(items.count) items")
-
         for item in items {
             let url = URL(fileURLWithPath: item.path)
-            LogSettings.write(category: "AppRelatedCleaner", "Attempting to move: \(item.path)")
-            
             do {
                 _ = try fileManager.trashItem(at: url, resultingItemURL: nil)
-                LogSettings.write(category: "AppRelatedCleaner", "SUCCESS: \(item.path)")
                 succeeded.append(item)
                 freedBytes += item.size
             } catch {
-                let nsError = error as NSError
-                LogSettings.write(category: "AppRelatedCleaner", "FAILED: \(item.path)")
-                LogSettings.write(category: "AppRelatedCleaner", "  Error domain: \(nsError.domain)")
-                LogSettings.write(category: "AppRelatedCleaner", "  Error code: \(nsError.code)")
-                LogSettings.write(category: "AppRelatedCleaner", "  Error description: \(error.localizedDescription)")
-                
                 failures.append(AppRelatedFailure(path: item.path, reason: error.localizedDescription))
             }
         }
 
-        LogSettings.write(category: "AppRelatedCleaner", "Clean complete: \(succeeded.count) succeeded, \(failures.count) failed")
         return AppRelatedCleanResult(succeeded: succeeded, failures: failures, freedBytes: freedBytes)
     }
 
@@ -74,8 +62,6 @@ public final class AppRelatedCleaner {
         var succeeded: [AppRelatedItem] = []
         var failures: [AppRelatedFailure] = []
         var freedBytes: Int64 = 0
-
-        LogSettings.write(category: "AppRelatedCleaner", "Starting admin clean: \(items.count) items")
 
         for item in items {
             let escapedPath = item.path.replacingOccurrences(of: "'", with: "'\\''")
@@ -88,8 +74,6 @@ public final class AppRelatedCleaner {
             // Clear flags and xattrs, then move to Trash
             let script = "do shell script \"chflags -R nouchg,noschg '\(escapedPath)' 2>/dev/null; xattr -cr '\(escapedPath)' 2>/dev/null; mv '\(escapedPath)' '\(escapedDest)' 2>&1\" with administrator privileges"
 
-            LogSettings.write(category: "AppRelatedCleaner", "Attempting admin move to trash: \(item.path)")
-
             let task = Process()
             task.executableURL = URL(fileURLWithPath: "/usr/bin/osascript")
             task.arguments = ["-e", script]
@@ -101,15 +85,11 @@ public final class AppRelatedCleaner {
                 task.waitUntilExit()
 
                 if task.terminationStatus == 0 {
-                    LogSettings.write(category: "AppRelatedCleaner", "SUCCESS (admin): \(item.path)")
                     succeeded.append(item)
                     freedBytes += item.size
                 } else {
                     let errorData = pipe.fileHandleForReading.readDataToEndOfFile()
                     let errorMessage = String(data: errorData, encoding: .utf8) ?? "Unknown error"
-                    
-                    LogSettings.write(category: "AppRelatedCleaner", "FAILED (admin): \(item.path)")
-                    LogSettings.write(category: "AppRelatedCleaner", "  Error: \(errorMessage)")
 
                     // Check for protected container error
                     let isProtectedContainer = errorMessage.contains("containermanagerd.metadata.plist") ||
@@ -126,12 +106,10 @@ public final class AppRelatedCleaner {
                     failures.append(AppRelatedFailure(path: item.path, reason: reason))
                 }
             } catch {
-                LogSettings.write(category: "AppRelatedCleaner", "FAILED (admin): \(item.path) - \(error.localizedDescription)")
                 failures.append(AppRelatedFailure(path: item.path, reason: error.localizedDescription))
             }
         }
 
-        LogSettings.write(category: "AppRelatedCleaner", "Admin clean complete: \(succeeded.count) succeeded, \(failures.count) failed")
         return AppRelatedCleanResult(succeeded: succeeded, failures: failures, freedBytes: freedBytes)
     }
 }

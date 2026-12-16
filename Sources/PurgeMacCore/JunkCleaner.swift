@@ -46,31 +46,17 @@ public final class JunkCleaner {
         var freedBytes: Int64 = 0
         let fileManager = FileManager.default
 
-        LogSettings.write(category: "JunkCleaner", "Starting clean: \(items.count) items")
-
         for item in items {
             let url = URL(fileURLWithPath: item.path)
-            LogSettings.write(category: "JunkCleaner", "Attempting to move: \(item.path)")
-            
             do {
                 if item.category == .trash {
-                    LogSettings.write(category: "JunkCleaner", "Using removeItem for trash: \(item.path)")
                     try fileManager.removeItem(at: url)
                 } else {
-                    LogSettings.write(category: "JunkCleaner", "Using trashItem: \(item.path)")
                     _ = try fileManager.trashItem(at: url, resultingItemURL: nil)
                 }
-                LogSettings.write(category: "JunkCleaner", "SUCCESS: \(item.path)")
                 succeeded.append(item)
                 freedBytes += item.size
             } catch {
-                let nsError = error as NSError
-                LogSettings.write(category: "JunkCleaner", "FAILED: \(item.path)")
-                LogSettings.write(category: "JunkCleaner", "  Error domain: \(nsError.domain)")
-                LogSettings.write(category: "JunkCleaner", "  Error code: \(nsError.code)")
-                LogSettings.write(category: "JunkCleaner", "  Error description: \(error.localizedDescription)")
-                LogSettings.write(category: "JunkCleaner", "  Error userInfo: \(nsError.userInfo)")
-                
                 let isPermissionError = Self.isPermissionError(error)
                 failures.append(JunkFailure(
                     path: item.path,
@@ -80,7 +66,6 @@ public final class JunkCleaner {
             }
         }
 
-        LogSettings.write(category: "JunkCleaner", "Clean complete: \(succeeded.count) succeeded, \(failures.count) failed, \(freedBytes) bytes freed")
         return JunkCleanResult(succeeded: succeeded, failures: failures, freedBytes: freedBytes)
     }
 
