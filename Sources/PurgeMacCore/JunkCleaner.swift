@@ -46,17 +46,31 @@ public final class JunkCleaner {
         var freedBytes: Int64 = 0
         let fileManager = FileManager.default
 
+        LogSettings.write(category: "JunkCleaner", "Starting clean: \(items.count) items")
+
         for item in items {
             let url = URL(fileURLWithPath: item.path)
+            LogSettings.write(category: "JunkCleaner", "Attempting to move: \(item.path)")
+            
             do {
                 if item.category == .trash {
+                    LogSettings.write(category: "JunkCleaner", "Using removeItem for trash: \(item.path)")
                     try fileManager.removeItem(at: url)
                 } else {
+                    LogSettings.write(category: "JunkCleaner", "Using trashItem: \(item.path)")
                     _ = try fileManager.trashItem(at: url, resultingItemURL: nil)
                 }
+                LogSettings.write(category: "JunkCleaner", "SUCCESS: \(item.path)")
                 succeeded.append(item)
                 freedBytes += item.size
             } catch {
+                let nsError = error as NSError
+                LogSettings.write(category: "JunkCleaner", "FAILED: \(item.path)")
+                LogSettings.write(category: "JunkCleaner", "  Error domain: \(nsError.domain)")
+                LogSettings.write(category: "JunkCleaner", "  Error code: \(nsError.code)")
+                LogSettings.write(category: "JunkCleaner", "  Error description: \(error.localizedDescription)")
+                LogSettings.write(category: "JunkCleaner", "  Error userInfo: \(nsError.userInfo)")
+                
                 let isPermissionError = Self.isPermissionError(error)
                 failures.append(JunkFailure(
                     path: item.path,
@@ -66,6 +80,7 @@ public final class JunkCleaner {
             }
         }
 
+        LogSettings.write(category: "JunkCleaner", "Clean complete: \(succeeded.count) succeeded, \(failures.count) failed, \(freedBytes) bytes freed")
         return JunkCleanResult(succeeded: succeeded, failures: failures, freedBytes: freedBytes)
     }
 
@@ -78,8 +93,14 @@ public final class JunkCleaner {
 
         for item in items {
             let escapedPath = item.path.replacingOccurrences(of: "'", with: "'\\''")
-            // Use a more robust deletion: clear flags and xattrs, then remove
-            let script = "do shell script \"chflags -R nouchg,noschg '\(escapedPath)' 2>/dev/null; xattr -cr '\(escapedPath)' 2>/dev/null; rm -rf '\(escapedPath)' 2>&1\" with administrator privileges"
+            // Move to Trash by moving to ~/.Trash directory
+            let trashPath = NSString(string: "~/.Trash").expandingTildeInPath
+            let itemName = URL(fileURLWithPath: item.path).lastPathComponent
+            let destPath = trashPath + "/" + itemName
+            let escapedDest = destPath.replacingOccurrences(of: "'", with: "'\\''")
+            
+            // Clear flags and xattrs, then move to Trash
+            let script = "do shell script \"chflags -R nouchg,noschg '\(escapedPath)' 2>/dev/null; xattr -cr '\(escapedPath)' 2>/dev/null; mv '\(escapedPath)' '\(escapedDest)' 2>&1\" with administrator privileges"
 
             let task = Process()
             task.executableURL = URL(fileURLWithPath: "/usr/bin/osascript")
