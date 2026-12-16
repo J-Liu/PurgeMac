@@ -6,19 +6,6 @@
     <language>en</language>
 
     <item>
-    <title>Version 0.1.7</title>
-    <pubDate>Wed, 16 Dec 2026 01:35:19 +0000</pubDate>
-    <sparkle:version>8</sparkle:version>
-    <sparkle:shortVersionString>0.1.7</sparkle:shortVersionString>
-    <sparkle:minimumSystemVersion>13.0</sparkle:minimumSystemVersion>
-    <enclosure
-        url="https://github.com/J-Liu/PurgeMac/releases/download/v0.1.7/PurgeMac-0.1.7.zip"
-        sparkle:edSignature="M2rc3F4K3+ZO9D7oGhM6o4HsxhRyMAljTeEm+i3HS7lFxzaPxih2oc7iZIs1GogQnb/KRY+RU02yftwj4MCqBQ=="
-        length="2888445"
-        type="application/octet-stream"/>
-</item>
-
-    <item>
     <title>Version 0.1.6</title>
     <pubDate>Wed, 04 Nov 2026 05:34:24 +0000</pubDate>
     <sparkle:version>7</sparkle:version>
