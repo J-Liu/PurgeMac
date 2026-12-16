@@ -143,6 +143,12 @@ private let localizedStrings: [AppLanguage: [String: String]] = [
         "settings.button.remove": "Remove",
         "settings.selectDirectory": "Select a directory",
 
+        // Log Settings
+        "settings.log": "Log",
+        "settings.log.enable": "Enable logging",
+        "settings.log.path": "Path:",
+        "settings.log.clear": "Clear Log",
+
         // Sidebar
         "sidebar.uninstall": "Uninstaller",
         "sidebar.cleanup": "System Junk",
@@ -356,6 +362,12 @@ private let localizedStrings: [AppLanguage: [String: String]] = [
         "settings.button.remove": "移除",
         "settings.selectDirectory": "选择目录",
 
+        // Log Settings
+        "settings.log": "日志",
+        "settings.log.enable": "启用日志",
+        "settings.log.path": "路径：",
+        "settings.log.clear": "清除日志",
+
         // Sidebar
         "sidebar.uninstall": "卸载器",
         "sidebar.cleanup": "系统垃圾",
@@ -568,6 +580,12 @@ private let localizedStrings: [AppLanguage: [String: String]] = [
         "settings.button.add": "新增",
         "settings.button.remove": "移除",
         "settings.selectDirectory": "選擇目錄",
+
+        // Log Settings
+        "settings.log": "日誌",
+        "settings.log.enable": "啟用日誌",
+        "settings.log.path": "路徑：",
+        "settings.log.clear": "清除日誌",
 
         // Sidebar
         "sidebar.uninstall": "卸載器",
