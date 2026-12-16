@@ -129,30 +129,35 @@ jobs:
         build = "${{ steps.sign.outputs.build }}"
         date_str = datetime.utcnow().strftime("%a, %d %b %Y %H:%M:%S +0000")
 
-        # Build the new item with proper formatting
-        new_item = f'''    <item>
-            <title>Version {version}</title>
-            <pubDate>{date_str}</pubDate>
-            <sparkle:version>{build}</sparkle:version>
-            <sparkle:shortVersionString>{version}</sparkle:shortVersionString>
-            <sparkle:minimumSystemVersion>13.0</sparkle:minimumSystemVersion>
-            <enclosure
-                url="https://github.com/J-Liu/PurgeMac/releases/download/v{version}/PurgeMac-{version}.zip"
-                sparkle:edSignature="{signature}"
-                length="{length}"
-                type="application/octet-stream"/>
-        </item>'''
-
-        # Read existing file
+        # Read existing file first to determine indentation
         with open("docs/appcast.xml") as f:
             content = f.read()
 
-        # Find the first <item> and insert before it
-        # Match the indentation pattern before <item>
+        # Find the first <item> and capture its indentation
         match = re.search(r'( *)<item>', content)
         if match:
-            indent = match.group(1)  # Get existing indentation (e.g., 4 spaces)
-            pos = match.start()       # Position where indentation starts
+            indent = match.group(1)  # e.g., 8 spaces
+            inner = indent + "    "   # e.g., 12 spaces for child elements
+            pos = match.start()
+        else:
+            indent = "        "  # default 8 spaces
+            inner = "            "  # default 12 spaces
+
+        # Build the new item with dynamic indentation
+        new_item = f'''{indent}<item>
+{inner}<title>Version {version}</title>
+{inner}<pubDate>{date_str}</pubDate>
+{inner}<sparkle:version>{build}</sparkle:version>
+{inner}<sparkle:shortVersionString>{version}</sparkle:shortVersionString>
+{inner}<sparkle:minimumSystemVersion>13.0</sparkle:minimumSystemVersion>
+{inner}<enclosure
+{inner}    url="https://github.com/J-Liu/PurgeMac/releases/download/v{version}/PurgeMac-{version}.zip"
+{inner}    sparkle:edSignature="{signature}"
+{inner}    length="{length}"
+{inner}    type="application/octet-stream"/>
+{indent}</item>'''
+
+        if match:
             # Insert new item + newline + same indentation + original <item>
             content = content[:pos] + new_item + '\n' + indent + '<item>' + content[match.end():]
         else:
