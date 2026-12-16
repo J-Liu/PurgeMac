@@ -65,14 +65,9 @@ public final class AppRelatedCleaner {
 
         for item in items {
             let escapedPath = item.path.replacingOccurrences(of: "'", with: "'\\''")
-            // Move to Trash by moving to ~/.Trash directory
-            let trashPath = NSString(string: "~/.Trash").expandingTildeInPath
-            let itemName = URL(fileURLWithPath: item.path).lastPathComponent
-            let destPath = trashPath + "/" + itemName
-            let escapedDest = destPath.replacingOccurrences(of: "'", with: "'\\''")
             
-            // Clear flags and xattrs, then move to Trash
-            let script = "do shell script \"chflags -R nouchg,noschg '\(escapedPath)' 2>/dev/null; xattr -cr '\(escapedPath)' 2>/dev/null; mv '\(escapedPath)' '\(escapedDest)' 2>&1\" with administrator privileges"
+            // Clear flags and xattrs first, then remove with rm -rf
+            let script = "do shell script \"chflags -R nouchg,noschg '\(escapedPath)' 2>/dev/null; xattr -cr '\(escapedPath)' 2>/dev/null; rm -rf '\(escapedPath)' 2>&1\" with administrator privileges"
 
             let task = Process()
             task.executableURL = URL(fileURLWithPath: "/usr/bin/osascript")
@@ -91,14 +86,9 @@ public final class AppRelatedCleaner {
                     let errorData = pipe.fileHandleForReading.readDataToEndOfFile()
                     let errorMessage = String(data: errorData, encoding: .utf8) ?? "Unknown error"
 
-                    // Check for protected container error
-                    let isProtectedContainer = errorMessage.contains("containermanagerd.metadata.plist") ||
-                                                (errorMessage.contains("Operation not permitted") &&
-                                                 item.path.contains("/Containers/"))
-
                     let reason: String
-                    if isProtectedContainer {
-                        reason = "Protected by macOS SIP. Restart in Recovery Mode (Cmd+R) to delete this container."
+                    if errorMessage.contains("Operation not permitted") && item.path.contains("/Containers/") {
+                        reason = "Protected container. Try: sudo rm -rf '\(item.path)'"
                     } else {
                         reason = errorMessage.isEmpty ? "Command failed with exit code \(task.terminationStatus)" : errorMessage
                     }
