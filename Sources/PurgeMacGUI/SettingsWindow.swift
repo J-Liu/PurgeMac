@@ -670,12 +670,12 @@ final class SettingsWindow: NSWindow {
         """
 
         let attributedString = NSMutableAttributedString(string: licenseText, attributes: [
-            .font: NSFont.monospacedSystemFont(ofSize: 11, weight: .regular)
+            .font: NSFont.monospacedSystemFont(ofSize: 11, weight: .regular),
+            .foregroundColor: NSColor.textColor
         ])
 
         let urlRange = (licenseText as NSString).range(of: "https://github.com/J-Liu/PurgeMac/blob/main/LICENSE")
         attributedString.addAttribute(.link, value: "https://github.com/J-Liu/PurgeMac/blob/main/LICENSE", range: urlRange)
-        attributedString.addAttribute(.foregroundColor, value: NSColor.linkColor, range: urlRange)
 
         textView.textStorage?.setAttributedString(attributedString)
         textView.textContainerInset = NSSize(width: 8, height: 8)
