@@ -423,7 +423,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if settingsWindow == nil {
             settingsWindow = SettingsWindow()
         }
-        settingsWindow?.makeKeyAndOrderFront(nil)
+        // If window has attached sheet, only bring to front without making key
+        // to avoid breaking the sheet's modal state
+        if settingsWindow?.attachedSheet != nil {
+            settingsWindow?.orderFront(nil)
+        } else {
+            settingsWindow?.makeKeyAndOrderFront(nil)
+        }
         settingsWindow?.selectTab(withIdentifier: "about")
     }
 
@@ -431,7 +437,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if settingsWindow == nil {
             settingsWindow = SettingsWindow()
         }
-        settingsWindow?.makeKeyAndOrderFront(nil)
+        // If window has attached sheet, only bring to front without making key
+        // to avoid breaking the sheet's modal state
+        if settingsWindow?.attachedSheet != nil {
+            settingsWindow?.orderFront(nil)
+        } else {
+            settingsWindow?.makeKeyAndOrderFront(nil)
+        }
         settingsWindow?.selectTab(withIdentifier: "general")
     }
 
