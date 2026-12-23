@@ -479,6 +479,16 @@ final class SettingsWindow: NSWindow {
     private func setupKeyHandlers() {
         NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
             guard let self = self, self.isVisible else { return event }
+
+            // If there's an attached sheet, close it first instead of the settings window
+            if let sheet = self.attachedSheet {
+                if event.keyCode == 53 || (event.modifierFlags.contains(.command) && event.keyCode == 13) {
+                    sheet.close()
+                    return nil
+                }
+                return event
+            }
+
             if event.keyCode == 53 { // Esc
                 self.close()
                 return nil
